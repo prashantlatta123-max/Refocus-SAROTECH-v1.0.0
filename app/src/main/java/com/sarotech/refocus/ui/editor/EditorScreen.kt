@@ -439,4 +439,281 @@ fun EditorScreen() {
         if (previewSource != null) {
             Column(
                 modifier = Modifier
-                  
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(GlassDark)
+                    .border(0.6.dp, glassBorder, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                AnimatedContent(targetState = selectedTab, label = "toolPanel") { tab ->
+                    when (tab) {
+                        EditorTab.APERTURE -> {
+                            Column {
+                                MechanicalApertureDial(
+                                    selectedIndex = params.fStopIndex,
+                                    onStopChanged = { params = params.copy(fStopIndex = it) }
+                                )
+                                CompactSlider("Highlight Bloom", params.highlightBloom, 0f..1f) {
+                                    params = params.copy(highlightBloom = it)
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    BladeShape.entries.forEach { shape ->
+                                        SmallPillButton(
+                                            label = shape.label,
+                                            active = params.bladeShape == shape,
+                                            onClick = { params = params.copy(bladeShape = shape) }
+                                        )
+                                    }
+                                    SmallPillButton(
+                                        label = "FG Blur",
+                                        active = params.foregroundBlur,
+                                        onClick = { params = params.copy(foregroundBlur = !params.foregroundBlur) }
+                                    )
+                                }
+                            }
+                        }
+
+                        EditorTab.LENS -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    LensProfile.entries.forEach { lens ->
+                                        val active = params.lensProfile == lens
+                                        Column(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(if (active) GoldAccent.copy(alpha = 0.16f) else Color(0xFF1A1A20))
+                                                .border(
+                                                    0.8.dp,
+                                                    if (active) GoldAccent else Color.White.copy(alpha = 0.08f),
+                                                    RoundedCornerShape(14.dp)
+                                                )
+                                                .clickable { params = params.copy(lensProfile = lens) }
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        ) {
+                                            Text(
+                                                lens.label,
+                                                color = if (active) GoldAccent else Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(lens.subtitle, color = MutedGrey, fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                                CompactSlider("Cat's Eye Edge", params.catsEye, 0f..1f) {
+                                    params = params.copy(catsEye = it)
+                                }
+                            }
+                        }
+
+                        EditorTab.BRUSH -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        SmallPillButton("Focus Brush", brushFocusMode) { brushFocusMode = true }
+                                        SmallPillButton("Blur Brush", !brushFocusMode) { brushFocusMode = false }
+                                    }
+                                    SmallPillButton("Reset", false) {
+                                        baseDepthBitmap?.let {
+                                            activeDepthBitmap = it.copy(Bitmap.Config.ARGB_8888, true)
+                                            brushRevision++
+                                        }
+                                    }
+                                }
+                                CompactSlider("Brush Size", brushRadiusNorm, 0.03f..0.22f) {
+                                    brushRadiusNorm = it
+                                }
+                                Text(
+                                    "Photo par finger drag karke focus/blur edges clean karo",
+                                    color = MutedGrey,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+
+                        EditorTab.ZONE -> {
+                            val current = if (editingForeground) params.fgGrade else params.bgGrade
+                            fun updateGrade(g: GradeParams) {
+                                params = if (editingForeground) params.copy(fgGrade = g) else params.copy(bgGrade = g)
+                            }
+                            Column {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SmallPillButton("Subject (FG)", editingForeground) { editingForeground = true }
+                                    SmallPillButton("Background (BG)", !editingForeground) { editingForeground = false }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                CompactSlider("Exposure", current.exposure, -1f..1f) { updateGrade(current.copy(exposure = it)) }
+                                CompactSlider("Contrast", current.contrast, -0.5f..0.5f) { updateGrade(current.copy(contrast = it)) }
+                                CompactSlider("Warmth", current.warmth, -0.5f..0.5f) { updateGrade(current.copy(warmth = it)) }
+                                CompactSlider("Saturation", current.saturation, -0.5f..0.5f) { updateGrade(current.copy(saturation = it)) }
+                            }
+                        }
+
+                        EditorTab.FILM -> {
+                            Column {
+                                CompactSlider("35mm Film Grain", params.filmGrain, 0f..1f) { params = params.copy(filmGrain = it) }
+                                CompactSlider("Optical Vignette", params.vignette, 0f..1f) { params = params.copy(vignette = it) }
+                                CompactSlider("Soft Halation", params.halation, 0f..1f) { params = params.copy(halation = it) }
+                                CompactSlider("Subject Clarity", params.clarity, 0f..1f) { params = params.copy(clarity = it) }
+                            }
+                        }
+
+                        EditorTab.ENHANCE -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    EnhanceMode.entries.forEach { mode ->
+                                        SmallPillButton(
+                                            label = mode.label,
+                                            active = false,
+                                            onClick = {
+                                                val target = fullBitmap ?: return@SmallPillButton
+                                                scope.launch {
+                                                    busyMessage = "${mode.label} chal raha hai..."
+                                                    enhanceProgress = 0.05f
+                                                    val improved = enhancerEngine.enhance(
+                                                        input = target,
+                                                        mode = mode,
+                                                        naturalBlendAlpha = naturalTextureBlend
+                                                    ) { p -> enhanceProgress = p }
+                                                    enhanceProgress = 0f
+                                                    loadBitmapIntoEditor(improved)
+                                                    Toast.makeText(context, "Photo enhanced!", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                                CompactSlider("Natural Blend", naturalTextureBlend, 0.35f..1f) {
+                                    naturalTextureBlend = it
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. BOTTOM ICON STRIP
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                EditorTab.entries.forEach { tab ->
+                    val isSelected = tab == selectedTab
+                    val tint = if (isSelected) GoldAccent else MutedGrey
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { selectedTab = tab }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        if (tab == EditorTab.APERTURE) {
+                            DynamicApertureIcon(fStop = params.currentFStop, tint = tint, modifier = Modifier.size(21.dp))
+                        } else {
+                            val iconRes = when (tab) {
+                                EditorTab.LENS -> R.drawable.ic_tool_lens
+                                EditorTab.BRUSH -> R.drawable.ic_tool_depth_brush
+                                EditorTab.ZONE -> R.drawable.ic_tool_zone
+                                EditorTab.FILM -> R.drawable.ic_tool_film
+                                EditorTab.ENHANCE -> R.drawable.ic_tool_ai_enhance
+                                EditorTab.APERTURE -> R.drawable.ic_tool_lens
+                            }
+                            Image(
+                                painter = painterResource(iconRes),
+                                contentDescription = tab.title,
+                                colorFilter = ColorFilter.tint(tint),
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = tab.title,
+                            color = tint,
+                            fontSize = 10.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAbout) {
+        Dialog(onDismissRequest = { showAbout = false }) {
+            AboutScreen(versionName = "1.0.0", onDismiss = { showAbout = false })
+        }
+    }
+}
+
+@Composable
+private fun SmallPillButton(label: String, active: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (active) GoldAccent else Color(0xFF1B1B20))
+            .border(
+                0.6.dp,
+                if (active) GoldAccent else Color.White.copy(alpha = 0.12f),
+                RoundedCornerShape(50)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            color = if (active) PureBlack else Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+private fun CompactSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = Color(0xFFC8C8D0), fontSize = 11.sp, modifier = Modifier.width(108.dp))
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = GoldAccent,
+                activeTrackColor = GoldAccent,
+                inactiveTrackColor = Color.White.copy(alpha = 0.14f)
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .height(30.dp)
+        )
+    }
+}
